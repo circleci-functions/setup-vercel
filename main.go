@@ -33,7 +33,7 @@ func run(ctx context.Context, client *sdk.Client) error {
 		kong.Description("Deploy to Vercel, and promote or roll back production."),
 		kong.UsageOnError(),
 		kong.Vars{"vercel_version": vercelcli.DefaultVersion},
-		functionyaml.Embed(),
+		functionyaml.Embed(outputs...),
 	)
 	kCtx.BindTo(ctx, (*context.Context)(nil))
 	kCtx.Bind(client)

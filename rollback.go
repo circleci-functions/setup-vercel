@@ -8,7 +8,6 @@ import (
 
 	"github.com/circleci-functions/toolkit/sdk"
 
-	"github.com/circleci-functions/setup-vercel/handoff"
 	"github.com/circleci-functions/setup-vercel/vercel"
 )
 
@@ -48,7 +47,7 @@ func (c *rollbackCmd) Run(ctx context.Context, client *sdk.Client) error {
 	if err := s.waiter(timeout).Alias(ctx, s.project.ID, d.DeploymentID()); err != nil {
 		return err
 	}
-	return handoff.Publish(ctx, client, "rollback", d, os.Stderr)
+	return publish(ctx, client, "rollback", d)
 }
 
 // resolve finds the deployment to roll back to: the flag, else the newest

@@ -42,7 +42,7 @@ func (c *promoteCmd) Run(ctx context.Context, client *sdk.Client) error {
 
 	if s.project.ProductionID() == d.DeploymentID() {
 		fmt.Fprintf(os.Stderr, "setup-vercel: production already points at %s\n", d.HTTPSURL())
-		return handoff.Publish(ctx, client, "promote", d, os.Stderr)
+		return publish(ctx, client, "promote", d)
 	}
 	fmt.Fprintf(os.Stderr, "setup-vercel: promoting %s to production\n", d.HTTPSURL())
 	if err := s.waiter(timeout).Idle(ctx, s.project.ID); err != nil {
@@ -56,7 +56,7 @@ func (c *promoteCmd) Run(ctx context.Context, client *sdk.Client) error {
 	if err := s.waiter(timeout).Alias(ctx, s.project.ID, d.DeploymentID()); err != nil {
 		return err
 	}
-	return handoff.Publish(ctx, client, "promote", d, os.Stderr)
+	return publish(ctx, client, "promote", d)
 }
 
 // resolve finds the deployment to promote: the flag, then the deployment an

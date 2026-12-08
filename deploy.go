@@ -7,7 +7,6 @@ import (
 
 	"github.com/circleci-functions/toolkit/sdk"
 
-	"github.com/circleci-functions/setup-vercel/handoff"
 	"github.com/circleci-functions/setup-vercel/vercelcli"
 )
 
@@ -60,7 +59,7 @@ func (c *deployCmd) Run(ctx context.Context, client *sdk.Client) error {
 	if err != nil {
 		return err
 	}
-	return handoff.Publish(ctx, client, "deploy", d, os.Stderr)
+	return publish(ctx, client, "deploy", d)
 }
 
 func (c *deployCmd) buildArgs() []string {

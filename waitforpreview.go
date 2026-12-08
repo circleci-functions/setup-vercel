@@ -6,8 +6,6 @@ import (
 	"os"
 
 	"github.com/circleci-functions/toolkit/sdk"
-
-	"github.com/circleci-functions/setup-vercel/handoff"
 )
 
 type waitForPreviewCmd struct {
@@ -37,5 +35,5 @@ func (c *waitForPreviewCmd) Run(ctx context.Context, client *sdk.Client) error {
 	if err != nil {
 		return err
 	}
-	return handoff.Publish(ctx, client, "wait-for-preview", d, os.Stderr)
+	return publish(ctx, client, "wait-for-preview", d)
 }
