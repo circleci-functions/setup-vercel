@@ -68,7 +68,7 @@ them in the same job:
 | `VERCEL_INSPECT_URL` | Its page in the Vercel dashboard |
 
 They also store a summary of the deployment (URL, ID, build duration) as the artifact
-`setup-vercel/<command>.json`.
+`setup-vercel/<command>.json`, and set the same values as [step outputs](#outputs).
 
 `setup` and `deploy` run the Vercel CLI, which needs Node.js 20 or later on PATH: use a
 `cimg/node` image, or run `setup-node` first. The other commands call the Vercel API and need
@@ -124,6 +124,33 @@ production's environment variables, so production would not run what was tested.
 |---|---|---|
 | `deployment` | | ID or URL to roll back to. Empty uses the production deployment before the current one |
 | `timeout` | `5m` | How long to wait for production to point at it |
+
+## Outputs
+
+`deploy`, `wait-for-preview`, `promote` and `rollback` set these outputs for later steps in the
+same job:
+
+| Output | Type | Value |
+|---|---|---|
+| `url` | string | `https://…` URL of the deployment, the same as `VERCEL_DEPLOYMENT_URL` |
+| `id` | string | Its ID, `dpl_…` |
+| `inspect-url` | string | Its page in the Vercel dashboard, when Vercel reports one |
+
+The outputs are also set when the deployment fails, was cancelled or timed out, so a step with
+`when: always` can read them to link the failed build. They are not set when no deployment was
+found.
+
+Give the step an `id` and read an output with `${{ steps.<id>.outputs.<name> }}`. Unlike
+`VERCEL_DEPLOYMENT_URL`, an output also works in steps that don't run bash, such as a function
+step's `with:` value:
+
+```yaml
+      - vercel/deploy:
+          id: deploy
+      - setup-browserbase/smoke:
+          with:
+            base-url: ${{ steps.deploy.outputs.url }}
+```
 
 ## Platforms
 

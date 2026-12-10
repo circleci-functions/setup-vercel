@@ -161,3 +161,71 @@ func TestDurations_AreValidated(t *testing.T) {
 	assert.Check(t, err != nil, out)
 	assert.Check(t, cmp.Contains(out, `--timeout="soon": want a positive duration`))
 }
+
+func TestWaitForPreview_FailedBuildSetsOutputs(t *testing.T) {
+	e := newEnv(t)
+	e.vercel.Add(&fakevercel.Deployment{ID: "dpl_1", URL: "my-app-git-main.vercel.app", SHA: "abc123", States: []string{"BUILDING", "ERROR"}})
+
+	out, err := e.run(t, "wait-for-preview")
+	assert.Check(t, err != nil, out)
+	assert.Check(t, cmp.Contains(out, "failed to build"))
+	assert.Check(t, cmp.DeepEqual(e.sandbox.Cache.Outputs(), map[string]any{
+		"url":         "https://my-app-git-main.vercel.app",
+		"id":          "dpl_1",
+		"inspect-url": "https://vercel.com/acme/my-app/1",
+	}))
+}
+
+func TestWaitForPreview_NoDeploymentSetsNoOutputs(t *testing.T) {
+	e := newEnv(t)
+
+	out, err := e.run(t, "wait-for-preview", "--timeout=50ms")
+	assert.Check(t, err != nil, out)
+	assert.Check(t, cmp.Len(e.sandbox.Cache.Outputs(), 0))
+}
+
+func TestPromote_RefusalSetsOutputs(t *testing.T) {
+	e := newEnv(t)
+	e.vercel.Add(&fakevercel.Deployment{ID: "dpl_p", URL: "p.vercel.app", SHA: "abc123"})
+
+	out, err := e.run(t, "promote", "--deployment=dpl_p")
+	assert.Check(t, err != nil, out)
+	assert.Check(t, cmp.Contains(out, "is a preview"))
+	assert.Check(t, cmp.Equal(e.sandbox.Cache.Outputs()["id"], "dpl_p"))
+}
+
+func TestPromote_FailedSwitchSetsOutputs(t *testing.T) {
+	e := newEnv(t)
+	e.vercel.Add(&fakevercel.Deployment{ID: "dpl_live", URL: "live.vercel.app", Target: "production"})
+	e.vercel.SetProduction("dpl_live")
+	e.vercel.Add(&fakevercel.Deployment{ID: "dpl_2", URL: "two.vercel.app", Target: "production"})
+	e.vercel.FailAliasJobs()
+
+	out, err := e.run(t, "promote", "--deployment=dpl_2")
+	assert.Check(t, err != nil, out)
+	assert.Check(t, cmp.Contains(out, "vercel could not point production at dpl_2"))
+	assert.Check(t, cmp.Equal(e.sandbox.Cache.Outputs()["id"], "dpl_2"))
+	assert.Check(t, cmp.Equal(e.sandbox.Cache.Outputs()["url"], "https://two.vercel.app"))
+}
+
+func TestRollback_FailedSwitchSetsOutputs(t *testing.T) {
+	e := newEnv(t)
+	e.vercel.Add(&fakevercel.Deployment{ID: "dpl_1", URL: "one.vercel.app", Target: "production", IsRollbackCandidate: ptr(true)})
+	e.vercel.Add(&fakevercel.Deployment{ID: "dpl_2", URL: "two.vercel.app", Target: "production", IsRollbackCandidate: ptr(true)})
+	e.vercel.SetProduction("dpl_2")
+	e.vercel.FailAliasJobs()
+
+	out, err := e.run(t, "rollback")
+	assert.Check(t, err != nil, out)
+	assert.Check(t, cmp.Contains(out, "vercel could not point production at dpl_1"))
+	assert.Check(t, cmp.Equal(e.sandbox.Cache.Outputs()["id"], "dpl_1"))
+}
+
+func TestRollback_PreviewRefusalSetsOutputs(t *testing.T) {
+	e := newEnv(t)
+	e.vercel.Add(&fakevercel.Deployment{ID: "dpl_p", URL: "p.vercel.app"})
+
+	out, err := e.run(t, "rollback", "--deployment=dpl_p")
+	assert.Check(t, err != nil, out)
+	assert.Check(t, cmp.Equal(e.sandbox.Cache.Outputs()["id"], "dpl_p"))
+}

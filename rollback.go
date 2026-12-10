@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/circleci-functions/toolkit/sdk"
 
-	"github.com/circleci-functions/setup-vercel/handoff"
 	"github.com/circleci-functions/setup-vercel/vercel"
 )
 
@@ -32,6 +32,13 @@ func (c *rollbackCmd) Run(ctx context.Context, client *sdk.Client) error {
 	if err != nil {
 		return err
 	}
+	if err := c.rollback(ctx, s, d, timeout); err != nil {
+		return publishFailure(ctx, client, d, err)
+	}
+	return publish(ctx, client, "rollback", d)
+}
+
+func (c *rollbackCmd) rollback(ctx context.Context, s session, d vercel.Deployment, timeout time.Duration) error {
 	if d.Target != "production" {
 		return fmt.Errorf("deployment %s is a preview; roll back to an earlier production deployment", d.HTTPSURL())
 	}
@@ -45,10 +52,7 @@ func (c *rollbackCmd) Run(ctx context.Context, client *sdk.Client) error {
 	}); err != nil {
 		return fmt.Errorf("roll back to %s: %w", d.HTTPSURL(), err)
 	}
-	if err := s.waiter(timeout).Alias(ctx, s.project.ID, d.DeploymentID()); err != nil {
-		return err
-	}
-	return handoff.Publish(ctx, client, "rollback", d, os.Stderr)
+	return s.waiter(timeout).Alias(ctx, s.project.ID, d.DeploymentID())
 }
 
 // resolve finds the deployment to roll back to: the flag, else the newest
