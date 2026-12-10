@@ -112,6 +112,20 @@ func TestDeploy_FailedBuildPrintsTheLog(t *testing.T) {
 	assert.Check(t, cmp.Contains(out, "https://vercel.com/acme/my-app/1"))
 }
 
+func TestDeploy_FailedBuildSetsOutputs(t *testing.T) {
+	e := newEnv(t)
+	e.vercel.Add(&fakevercel.Deployment{ID: "dpl_1", URL: "my-app-abc.vercel.app", States: []string{"BUILDING", "ERROR"}})
+	installDir, _ := fakeCLI(t, e, "https://my-app-abc.vercel.app")
+
+	out, err := e.run(t, "deploy", "--install-dir="+installDir, "--no-prebuilt")
+	assert.Check(t, err != nil, out)
+	assert.Check(t, cmp.DeepEqual(e.sandbox.Cache.Outputs(), map[string]any{
+		"url":         "https://my-app-abc.vercel.app",
+		"id":          "dpl_1",
+		"inspect-url": "https://vercel.com/acme/my-app/1",
+	}))
+}
+
 func TestSetup_LinksTheCLIOntoPath(t *testing.T) {
 	e := newEnv(t)
 	installDir, argLog := fakeCLI(t, e, "")

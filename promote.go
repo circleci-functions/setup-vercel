@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/circleci-functions/toolkit/sdk"
 
@@ -32,6 +33,13 @@ func (c *promoteCmd) Run(ctx context.Context, client *sdk.Client) error {
 	if err != nil {
 		return err
 	}
+	if err := c.promote(ctx, s, d, timeout); err != nil {
+		return publishFailure(ctx, client, d, err)
+	}
+	return publish(ctx, client, "promote", d)
+}
+
+func (c *promoteCmd) promote(ctx context.Context, s session, d vercel.Deployment, timeout time.Duration) error {
 	if d.Status() != vercel.StateReady {
 		return fmt.Errorf("deployment %s is %s, not READY, so it cannot be promoted", d.HTTPSURL(), d.Status())
 	}
@@ -42,7 +50,7 @@ func (c *promoteCmd) Run(ctx context.Context, client *sdk.Client) error {
 
 	if s.project.ProductionID() == d.DeploymentID() {
 		fmt.Fprintf(os.Stderr, "setup-vercel: production already points at %s\n", d.HTTPSURL())
-		return publish(ctx, client, "promote", d)
+		return nil
 	}
 	fmt.Fprintf(os.Stderr, "setup-vercel: promoting %s to production\n", d.HTTPSURL())
 	if err := s.waiter(timeout).Idle(ctx, s.project.ID); err != nil {
@@ -53,10 +61,7 @@ func (c *promoteCmd) Run(ctx context.Context, client *sdk.Client) error {
 	}); err != nil {
 		return fmt.Errorf("promote %s: %w", d.HTTPSURL(), err)
 	}
-	if err := s.waiter(timeout).Alias(ctx, s.project.ID, d.DeploymentID()); err != nil {
-		return err
-	}
-	return publish(ctx, client, "promote", d)
+	return s.waiter(timeout).Alias(ctx, s.project.ID, d.DeploymentID())
 }
 
 // resolve finds the deployment to promote: the flag, then the deployment an

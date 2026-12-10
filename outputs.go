@@ -30,6 +30,19 @@ func publish(ctx context.Context, client *sdk.Client, command string, d vercel.D
 	return setOutputs(ctx, client, d)
 }
 
+// publishFailure sets the outputs of a deployment that did not succeed, so a
+// later step that runs after a failure can still link it, and returns err. A
+// failure to set them is reported, but never replaces err.
+func publishFailure(ctx context.Context, client *sdk.Client, d vercel.Deployment, err error) error {
+	if d.DeploymentID() == "" {
+		return err
+	}
+	if oerr := setOutputs(ctx, client, d); oerr != nil {
+		fmt.Fprintf(os.Stderr, "setup-vercel: %v\n", oerr)
+	}
+	return err
+}
+
 // setOutputs sets the outputs that have a value. A run outside a job is not an
 // error.
 func setOutputs(ctx context.Context, client *sdk.Client, d vercel.Deployment) error {

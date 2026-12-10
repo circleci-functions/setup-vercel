@@ -2,12 +2,16 @@ package main
 
 import (
 	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"gotest.tools/v3/assert"
 	"gotest.tools/v3/assert/cmp"
 
 	"github.com/circleci-functions/toolkit/functionyaml"
+	"github.com/circleci-functions/toolkit/sdk"
 	"github.com/circleci-functions/toolkit/sdk/sdktest"
 
 	"github.com/circleci-functions/setup-vercel/vercel"
@@ -71,4 +75,37 @@ func TestSetOutput_OutputsUnavailable(t *testing.T) {
 	err := setOutput(context.Background(), srv.Client(), outputs[0].Name, "value")
 	assert.NilError(t, err)
 	assert.Check(t, cmp.Len(srv.Outputs(), 0))
+}
+
+func TestPublishFailure_KeepsTheOriginalError(t *testing.T) {
+	srv := sdktest.NewServer(t)
+	d := vercel.Deployment{ID: "dpl_1", URL: "my-app.vercel.app"}
+	failure := errors.New("failed to build")
+
+	err := publishFailure(context.Background(), srv.Client(), d, failure)
+	assert.Check(t, cmp.ErrorIs(err, failure))
+	assert.Check(t, cmp.Equal(srv.Outputs()["id"], "dpl_1"))
+}
+
+func TestPublishFailure_NoDeploymentSetsNothing(t *testing.T) {
+	srv := sdktest.NewServer(t)
+	failure := errors.New("no deployment appeared")
+
+	err := publishFailure(context.Background(), srv.Client(), vercel.Deployment{}, failure)
+	assert.Check(t, cmp.ErrorIs(err, failure))
+	assert.Check(t, cmp.Len(srv.Outputs(), 0))
+}
+
+func TestPublishFailure_OutputErrorDoesNotReplaceIt(t *testing.T) {
+	broken := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "boom", http.StatusInternalServerError)
+	}))
+	t.Cleanup(broken.Close)
+	client := sdk.NewWithBaseURL(broken.URL)
+	d := vercel.Deployment{ID: "dpl_1", URL: "my-app.vercel.app"}
+	failure := errors.New("failed to build")
+
+	assert.Assert(t, setOutputs(context.Background(), client, d) != nil, "setting outputs should fail with the server gone")
+	err := publishFailure(context.Background(), client, d, failure)
+	assert.Check(t, cmp.Equal(err, failure))
 }

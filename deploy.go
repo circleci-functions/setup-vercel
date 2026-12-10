@@ -57,7 +57,7 @@ func (c *deployCmd) Run(ctx context.Context, client *sdk.Client) error {
 
 	d, err := s.waiter(timeout).Ready(ctx, ref)
 	if err != nil {
-		return err
+		return publishFailure(ctx, client, d, err)
 	}
 	return publish(ctx, client, "deploy", d)
 }

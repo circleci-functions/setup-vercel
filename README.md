@@ -136,6 +136,10 @@ same job:
 | `id` | string | Its ID, `dpl_…` |
 | `inspect-url` | string | Its page in the Vercel dashboard, when Vercel reports one |
 
+The outputs are also set when the deployment fails, was cancelled or timed out, so a step with
+`when: always` can read them to link the failed build. They are not set when no deployment was
+found.
+
 Give the step an `id` and read an output with `${{ steps.<id>.outputs.<name> }}`. Unlike
 `VERCEL_DEPLOYMENT_URL`, an output also works in steps that don't run bash, such as a function
 step's `with:` value:
